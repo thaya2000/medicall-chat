@@ -1,0 +1,295 @@
+{
+  "name": "MediCall AI - Chat links and alerts",
+  "nodes": [
+    {
+      "id": "every-5-minutes",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "run-now",
+      "name": "Run now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "delivered-orders",
+      "name": "Delivered orders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.FASTAPI_BASE_URL}}/api/orders/pending-calls",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Staff-Key",
+              "value": "={{$env.STAFF_KEY}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "create-chat-link",
+      "name": "Create chat link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.FASTAPI_BASE_URL}}/api/chat/links/{{$json.id}}",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Staff-Key",
+              "value": "={{$env.STAFF_KEY}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "email-chat-link",
+      "name": "Email chat link",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        680,
+        200
+      ],
+      "onError": "continueErrorOutput",
+      "notes": "Attach your SMTP credential after import.",
+      "parameters": {
+        "fromEmail": "={{$env.OWNER_EMAIL}}",
+        "toEmail": "={{$json.email}}",
+        "subject": "=Did your order {{$json.order_reference}} arrive safely?",
+        "emailFormat": "text",
+        "text": "=Hello {{$json.customer_name}},\n\nPlease tell us whether your order arrived correctly:\n{{$json.url}}\n\nWe will never ask for passwords or payment details.",
+        "options": {}
+      }
+    },
+    {
+      "id": "mark-link-failed",
+      "name": "Mark link failed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.FASTAPI_BASE_URL}}/api/orders/{{$('Delivered orders').item.json.id}}/mark-call-failed",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Staff-Key",
+              "value": "={{$env.STAFF_KEY}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"reason\":\"Chat link email failed\"}"
+      }
+    },
+    {
+      "id": "new-handoff-cases",
+      "name": "New handoff cases",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        520
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.FASTAPI_BASE_URL}}/api/analysis/handoff-cases?unnotified_only=true",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Staff-Key",
+              "value": "={{$env.STAFF_KEY}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "email-handoff-alert",
+      "name": "Email handoff alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        460,
+        520
+      ],
+      "onError": "continueErrorOutput",
+      "notes": "Attach your SMTP credential after import.",
+      "parameters": {
+        "fromEmail": "={{$env.OWNER_EMAIL}}",
+        "toEmail": "={{$env.OWNER_EMAIL}}",
+        "subject": "=MediCall AI: {{$json.priority}} case, order {{$json.order_reference}}",
+        "emailFormat": "text",
+        "text": "=Order: {{$json.order_reference}}\nCustomer: {{$json.customer_name}} ({{$json.phone_number}})\nIssue: {{$json.issue_type}}\nPharmacist required: {{$json.pharmacist_required}}\n\n{{$json.ai_summary}}",
+        "options": {}
+      }
+    },
+    {
+      "id": "mark-alert-sent",
+      "name": "Mark alert sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        520
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.FASTAPI_BASE_URL}}/api/analysis/{{$('New handoff cases').item.json.id}}/mark-notified",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Staff-Key",
+              "value": "={{$env.STAFF_KEY}}"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Delivered orders",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "New handoff cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Delivered orders",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "New handoff cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivered orders": {
+      "main": [
+        [
+          {
+            "node": "Create chat link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create chat link": {
+      "main": [
+        [
+          {
+            "node": "Email chat link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email chat link": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Mark link failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New handoff cases": {
+      "main": [
+        [
+          {
+            "node": "Email handoff alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email handoff alert": {
+      "main": [
+        [
+          {
+            "node": "Mark alert sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
