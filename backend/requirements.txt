@@ -1,0 +1,28 @@
+# --- Web framework ---
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+
+# --- Database ---
+SQLAlchemy==2.0.35
+psycopg2-binary==2.9.9
+alembic==1.13.2
+
+# --- Validation / settings ---
+pydantic==2.9.2
+pydantic-settings==2.5.2
+email-validator==2.2.0
+
+# --- AI / LLM ---
+openai>=1.51.0
+httpx>=0.27
+
+# --- RAG / vector store ---
+chromadb>=0.5.5
+# tokenizers 1.x removed a method chromadb calls, which stopped the app from starting.
+tokenizers<1
+
+# --- Email ---
+python-dotenv==1.0.1
+
+# --- Misc ---
+tenacity==8.5.0
