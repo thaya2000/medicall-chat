@@ -59,19 +59,15 @@ flowchart LR
 What happens to each customer message:
 
 ```mermaid
-flowchart TD
-    A[Customer message] --> B[Sort by model, or keyword rules without one]
-    B --> C[Medical keyword check has the final say]
-    C --> D{Health or wrong medicine?}
+flowchart LR
+    A[Message] --> B[Model or rules<br/>sort it] --> C[Keyword<br/>safety check] --> D{Health or wrong<br/>medicine?}
     D -- Yes --> E[Fixed safety reply]
-    D -- No --> F[Model words the reply, or a fixed one is used]
-    E --> G[Record the case; it only gets more serious]
+    D -- No --> F[Model or fixed reply]
+    E --> G[Case saved,<br/>staff queue if needed]
     F --> G
-    G --> H{Needs a person?}
-    H -- Yes --> I[Handoff queue and alert]
 ```
 
-After a staff member joins a chat, the assistant stays quiet, except to repeat safety advice.
+A case only ever gets more serious. After a staff member joins a chat, the assistant stays quiet, except to repeat safety advice.
 
 ## Design decisions
 
